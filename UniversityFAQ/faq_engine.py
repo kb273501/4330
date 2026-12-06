@@ -1,12 +1,3 @@
-"""Retrieval, refusal-guard and evaluation logic for the University FAQ assistant.
-
-This module has no Streamlit imports, so the retrieval pipeline can be unit
-tested and reused from a notebook or a command-line script.
-
-Pipeline:  query -> tokenise -> score (TF-IDF | BM25 | Dense | Hybrid)
-           -> rank -> coverage-based refusal guard -> answer or refusal.
-"""
-
 from __future__ import annotations
 
 import csv
@@ -41,9 +32,6 @@ _CJK_RUN = re.compile(r"[\u3400-\u9fff]+")
 _WORD = re.compile(r"[a-z0-9]+")
 _FAQ_ID = re.compile(r"FAQ_[A-Za-z0-9_-]+")
 
-# ---------------------------------------------------------------------------
-# Tokenisation
-# ---------------------------------------------------------------------------
 
 STOP_EN = frozenset("""
 a an the is are was were be been being am do does did done i my me mine you your
@@ -61,12 +49,10 @@ STOP_ZH = frozenset(
 
 
 def lang(text: str) -> str:
-    """Return 'zh' when the text contains any CJK character, else 'en'."""
     return "zh" if _CJK.search(text) else "en"
 
 
 def tokens(text: str) -> list[str]:
-    """Index-time tokens: ASCII words, plus CJK unigrams and bigrams."""
     low = text.lower()
     result = _WORD.findall(low)
     for part in _CJK_RUN.findall(text):
@@ -76,11 +62,6 @@ def tokens(text: str) -> list[str]:
 
 
 def content_terms(text: str) -> list[str]:
-    """Query-time content terms, with function words removed.
-
-    Used only by the refusal guard: it answers "does the knowledge base actually
-    talk about what the user asked?", which raw similarity scores cannot.
-    """
     terms = [w for w in _WORD.findall(text.lower()) if w not in STOP_EN]
     for part in _CJK_RUN.findall(text):
         terms.extend(ch for ch in part if ch not in STOP_ZH)
@@ -88,7 +69,6 @@ def content_terms(text: str) -> list[str]:
 
 
 def _stem(term: str) -> str:
-    """Very light normalisation so exam/examination, date/dates still overlap."""
     if not term.isascii() or len(term) < 4:
         return term
     if term.endswith("s") and not term.endswith(("ss", "us", "is")):
@@ -101,11 +81,6 @@ def coverage(
     doc_tokens: Sequence[str],
     idf: dict[str, float] | None = None,
 ) -> float:
-    """Share of the query's content terms that appear in one document.
-
-    With an IDF table the share is weighted: a word that occurs in every entry
-    (student, form, office) counts for little, a distinctive word counts for more.
-    """
     terms = content_terms(query)
     if not terms:
         return 0.0
@@ -126,9 +101,7 @@ def missing_terms(query: str, doc_tokens: Sequence[str]) -> list[str]:
     return [t for t in content_terms(query) if _stem(t) not in keys]
 
 
-# ---------------------------------------------------------------------------
-# Data loading / validation
-# ---------------------------------------------------------------------------
+
 
 
 def validate(data: Any) -> list[dict]:
@@ -183,9 +156,7 @@ def load_tests(path: Path | None = None) -> list[dict]:
     return data
 
 
-# ---------------------------------------------------------------------------
-# Upload parsing: JSON, JSON Lines, CSV
-# ---------------------------------------------------------------------------
+
 
 
 def _decode(raw: bytes) -> str:
@@ -198,7 +169,6 @@ def _decode(raw: bytes) -> str:
 
 
 def _split_records(text: str, filename: str) -> tuple[str, object]:
-    """Return (kind, payload) where kind is 'json', 'jsonl' or 'csv'."""
     name = (filename or "").lower()
     if name.endswith((".jsonl", ".ndjson")) or name.endswith((".csv", ".tsv")):
         kind = "csv" if name.endswith((".csv", ".tsv")) else "jsonl"
@@ -209,7 +179,6 @@ def _split_records(text: str, filename: str) -> tuple[str, object]:
         try:
             return "json", json.loads(text)
         except json.JSONDecodeError as error:
-            # Tolerate a file renamed .json that actually holds one object per line.
             try:
                 records = [
                     json.loads(line) for line in text.splitlines() if line.strip()
@@ -249,7 +218,7 @@ def _normalise_row(row: dict, array_fields: Sequence[str]) -> dict:
     return clean
 
 
-# Documents and images carry Q/A text rather than table rows.
+
 
 DOC_EXTENSIONS = ("pdf", "doc", "docx", "txt", "md", "rtf")
 IMAGE_EXTENSIONS = ("jpg", "jpeg", "png", "tif", "tiff", "webp")
@@ -257,9 +226,9 @@ FAQ_FILE_TYPES = ["json", "jsonl", "ndjson", "csv", "tsv", *DOC_EXTENSIONS, *IMA
 TEST_FILE_TYPES = ["json", "jsonl", "ndjson", "csv", "tsv"]
 
 _QA_BLOCK = re.compile(
-    r"(?:^|\n)\s*(?:Q|Question|問|問題)\s*(?:\d+)?\s*[:：.]\s*(.+?)"
-    r"\s*(?:A|Answer|答|答案)\s*(?:\d+)?\s*[:：.]\s*(.+?)"
-    r"(?=\n\s*(?:Q|Question|問|問題)\s*(?:\d+)?\s*[:：.]|\Z)",
+    r"(?:^|\n)\s*(?:Q|Question|問|問題)\s*(?:\d+)?\s*[::.]\s*(.+?)"
+    r"\s*(?:A|Answer|答|答案)\s*(?:\d+)?\s*[::.]\s*(.+?)"
+    r"(?=\n\s*(?:Q|Question|問|問題)\s*(?:\d+)?\s*[::.]|\Z)",
     re.S,
 )
 
@@ -267,7 +236,7 @@ _QA_BLOCK = re.compile(
 def _pdf_text(raw: bytes) -> str:
     try:
         from pypdf import PdfReader
-    except ImportError as error:  # pragma: no cover - depends on install
+    except ImportError as error:
         raise ValueError(
             "Reading PDF uploads needs pypdf: pip install pypdf."
         ) from error
@@ -275,7 +244,7 @@ def _pdf_text(raw: bytes) -> str:
     if reader.is_encrypted:
         try:
             reader.decrypt("")
-        except Exception as error:  # noqa: BLE001 - any failure means locked
+        except Exception as error:
             raise ValueError("The PDF is password protected.") from error
     return "\n".join((page.extract_text() or "") for page in reader.pages)
 
@@ -351,7 +320,6 @@ def _extract_text(raw: bytes, filename: str) -> str:
 
 
 def _records_from_text(text: str, filename: str) -> list[dict]:
-    """Turn document text into FAQ records by pairing Q/A blocks."""
     lines = text.replace("\r\n", "\n").replace("\r", "\n")
     pairs = [
         (question.strip(), answer.strip())
@@ -359,7 +327,6 @@ def _records_from_text(text: str, filename: str) -> list[dict]:
         if question.strip() and answer.strip()
     ]
     if not pairs:
-        # A two-column table pasted into a PDF or a slide also counts.
         for line in lines.splitlines():
             cells = [c.strip() for c in re.split(r"\t|\|", line) if c.strip()]
             if len(cells) >= 2 and len(cells[0]) > 6:
@@ -376,7 +343,6 @@ def _records_from_text(text: str, filename: str) -> list[dict]:
         records.append(
             {
                 "id": f"FAQ_{stem.upper()}_{index:03d}",
-                # A single-language document serves both query languages.
                 "q_zh": question,
                 "q_en": question,
                 "a_zh": answer,
@@ -388,7 +354,6 @@ def _records_from_text(text: str, filename: str) -> list[dict]:
 
 
 def parse_faq(raw: bytes, filename: str = "faq.json") -> list[dict]:
-    """Accept a FAQ knowledge base as JSON, JSONL, CSV or a Q/A document."""
     name = (filename or "").lower()
     if name.endswith(tuple(f".{suffix}" for suffix in DOC_EXTENSIONS + IMAGE_EXTENSIONS)):
         return validate(_records_from_text(_extract_text(raw, filename), filename))
@@ -415,7 +380,6 @@ def parse_faq(raw: bytes, filename: str = "faq.json") -> list[dict]:
 
 
 def parse_tests(raw: bytes, filename: str = "tests.json") -> list[dict]:
-    """Accept a test set as JSON, JSON Lines or CSV (relevant may be a|b)."""
     name = (filename or "").lower()
     if name and not name.endswith((".json", ".jsonl", ".ndjson", ".csv", ".tsv")):
         raise ValueError(
@@ -438,14 +402,11 @@ def parse_tests(raw: bytes, filename: str = "tests.json") -> list[dict]:
     return records
 
 
-# ---------------------------------------------------------------------------
-# Refusal guard
-# ---------------------------------------------------------------------------
+
 
 
 @dataclass(frozen=True)
 class GuardPolicy:
-    """Decides when the evidence is too weak to answer."""
 
     min_coverage: float = 0.35
     min_dense: float = 0.42
@@ -457,12 +418,10 @@ class Verdict:
     coverage: float
     reasons: list[str] = field(default_factory=list)
     missing: list[str] = field(default_factory=list)
-    answer_index: int = 0  # position of the best-supported hit within the returned list
+    answer_index: int = 0
 
 
-# ---------------------------------------------------------------------------
-# Retrieval engine
-# ---------------------------------------------------------------------------
+
 
 
 class DenseUnavailable(RuntimeError):
@@ -482,8 +441,6 @@ class Engine:
         self.question_tokens = [
             tokens(x["q_zh"] + "\n" + x["q_en"]) for x in self.data
         ]
-        # Document frequency over the whole corpus, so the guard can discount
-        # words that every entry carries.
         counts: dict[str, int] = {}
         for doc in self.doc_tokens:
             for stem in {_stem(t) for t in doc}:
@@ -505,7 +462,6 @@ class Engine:
         self.model: Any = None
         self.embeddings: np.ndarray | None = None
 
-    # -- dense ------------------------------------------------------------
     @property
     def dense_ready(self) -> bool:
         return self.embeddings is not None
@@ -513,7 +469,7 @@ class Engine:
     @staticmethod
     def dense_installed() -> bool:
         try:
-            import sentence_transformers  # noqa: F401
+            import sentence_transformers
         except ImportError:
             return False
         return True
@@ -537,7 +493,6 @@ class Engine:
         )
         self.model = model
 
-    # -- scoring ----------------------------------------------------------
     def scores(self, query: str, method: str) -> np.ndarray:
         if method == "TF-IDF":
             q = self.vectorizer.transform([query])
@@ -559,7 +514,7 @@ class Engine:
                 self.prepare()
                 lists.append(self.scores(query, "Dense"))
             except DenseUnavailable:
-                pass  # degrade to lexical fusion instead of failing the question
+                pass
             lists.append(self.scores(query, "BM25"))
             fused = np.zeros(len(self.data))
             for scores in lists:
@@ -570,7 +525,6 @@ class Engine:
             return fused
         raise ValueError(f"Unknown retrieval method: {method}")
 
-    # -- retrieval + guard -------------------------------------------------
     def judge(
         self,
         query: str,
@@ -642,21 +596,15 @@ class Engine:
             )
             hits.append(record)
 
-        # The guard judges the best-supported candidate, not the top-ranked one:
-        # a high lexical score on one shared word should not outrank a passage
-        # that actually covers the question.
         best = max(range(len(hits)), key=lambda i: (hits[i]["coverage"], hits[i]["score"]))
         verdict = self.judge(query, hits[best], method, policy, answer_index=best)
         return hits, verdict, (time.perf_counter() - start) * 1000
 
 
-# ---------------------------------------------------------------------------
-# Refusal / answering
-# ---------------------------------------------------------------------------
+
 
 
 def format_reason(reason: dict, lang: str = "en") -> str:
-    """Render one guard reason for display."""
     code = reason.get("code")
     if code == "no_intent":
         return (
@@ -709,9 +657,7 @@ def answer_from_evidence(hit: dict, lang: str = "en") -> str:
     return f"{hit['a_en']}\n\nSource: [{hit['id']}] {hit['source']}"
 
 
-# ---------------------------------------------------------------------------
-# Evaluation
-# ---------------------------------------------------------------------------
+
 
 
 def check_tests(tests: list[dict], known_ids: Iterable[str]) -> None:
@@ -742,19 +688,6 @@ def evaluate(
     answer_fn: Any = None,
     max_rows: int | None = None,
 ) -> tuple[list[dict], list[dict]]:
-    """Return (per-query rows, summary rows).
-
-    Retrieval metrics use answerable queries; refusal accuracy uses the
-    out-of-scope ones. A router, when supplied, restricts each query to the
-    entries of the predicted intent, which is how the NLU stage is measured
-    against plain retrieval on the same protocol.
-
-    BLEU and ROUGE-L compare the delivered answer with the curated answer of
-    the gold entry, so they score answer selection when answers are curated and
-    wording quality when ``answer_fn`` supplies generated text. Task success
-    counts a query as successful when an answerable one is answered from the
-    gold entry at rank one, or when an out-of-scope one is refused.
-    """
     check_tests(tests, [x["id"] for x in engine.data])
     policy = policy or GuardPolicy()
     answerable = [t for t in tests if t["relevant"]]
@@ -773,7 +706,6 @@ def evaluate(
         for method in methods:
             if method == "Dense":
                 engine.prepare()
-            # warm-up, excluded from timings
             engine.retrieve(
                 answerable[0]["query"], method, k, policy, route(router, answerable[0]["query"])[1]
             )
@@ -890,12 +822,9 @@ def evaluate(
     return rows, summary
 
 
-# ---------------------------------------------------------------------------
-# Answer overlap metrics
-# ---------------------------------------------------------------------------
+
 
 def answer_tokens(text: str) -> list[str]:
-    """Tokens for overlap metrics: ASCII words plus Chinese bigrams."""
     low = text.lower()
     result = _WORD.findall(low)
     for part in _CJK_RUN.findall(text):
@@ -904,12 +833,6 @@ def answer_tokens(text: str) -> list[str]:
 
 
 def bleu(reference: str, candidate: str, max_order: int = 4) -> float:
-    """Sentence BLEU with a brevity penalty, no smoothing.
-
-    Precision at order n is zero when nothing matches, and the geometric mean
-    then makes the score zero; that keeps a wrong answer visibly wrong instead
-    of rewarding it with a smoothed floor.
-    """
     ref = answer_tokens(reference)
     cand = answer_tokens(candidate)
     if not ref or not cand:
@@ -931,7 +854,6 @@ def bleu(reference: str, candidate: str, max_order: int = 4) -> float:
 
 
 def rouge_l(reference: str, candidate: str, beta: float = 1.0) -> float:
-    """ROUGE-L F-score from the longest common subsequence."""
     ref = answer_tokens(reference)
     cand = answer_tokens(candidate)
     if not ref or not cand:
@@ -956,7 +878,6 @@ def rouge_l(reference: str, candidate: str, beta: float = 1.0) -> float:
 
 
 def record_answer(record: dict, language: str) -> str:
-    """The curated answer of one record in the requested language."""
     key = f"a_{language}"
     return str(record.get(key) or record.get("a_en") or record.get("a_zh") or "")
 
