@@ -1,10 +1,3 @@
-"""Streamlit front-end for the University FAQ assistant.
-
-UI only: retrieval, guard, evaluation and intent logic live in faq_engine.py and
-intent.py; interface strings live in i18n.py. The knowledge base can be loaded
-as JSON, JSON Lines or CSV.
-"""
-
 from __future__ import annotations
 
 import hashlib
@@ -81,9 +74,7 @@ OUTCOME_KEYS = {
 }
 
 
-# ---------------------------------------------------------------------------
-# Helpers
-# ---------------------------------------------------------------------------
+
 
 
 def tag(text: str, kind: str = "") -> str:
@@ -95,7 +86,6 @@ def badges(items: list[tuple[str, str]]) -> None:
 
 
 def safe_csv(frame: pd.DataFrame) -> bytes:
-    """Neutralise spreadsheet formula injection before export."""
     frame = frame.copy()
     for col in frame.select_dtypes(include=["object"]).columns:
         frame[col] = frame[col].map(
@@ -124,7 +114,6 @@ def ollama_models() -> list[str]:
 def classifiers(
     digest: str, _data: list[dict]
 ) -> tuple[RuleIntent, TrainedIntent | None]:
-    """The trained model needs intent labels; a plain document upload has none."""
     trained: TrainedIntent | None
     try:
         trained = TrainedIntent().fit(_data)
@@ -134,7 +123,6 @@ def classifiers(
 
 
 def rag_answer(query: str, hits: list[dict], model: str, lang: str, t) -> tuple[str, bool]:
-    """Generate from retrieved evidence, then verify language and citations."""
     evidence = [
         {
             "id": h["id"],
@@ -268,9 +256,7 @@ def render_turn(message: dict, lang: str, t) -> None:
                 st.markdown(f'<div class="kv">{body}</div>', unsafe_allow_html=True)
 
 
-# ---------------------------------------------------------------------------
-# Sidebar: language first, then configuration
-# ---------------------------------------------------------------------------
+
 
 with st.sidebar:
     picked = st.radio(
@@ -301,7 +287,7 @@ try:
     else:
         raw = (DATA_DIR / "faq.json").read_bytes()
         data = parse_faq(raw, "faq.json")
-except Exception as error:  # noqa: BLE001 - surfaced to the user
+except Exception as error:
     st.error(t("err.kb", msg=error))
     st.stop()
 
@@ -391,9 +377,6 @@ with st.sidebar:
 rule_clf, trained_clf = classifiers(digest, data)
 active_clf = rule_clf if (intent_model == "Rule-based" or trained_clf is None) else trained_clf
 
-# ---------------------------------------------------------------------------
-# Header
-# ---------------------------------------------------------------------------
 
 st.title(t("app.name"))
 st.markdown('<hr class="rule">', unsafe_allow_html=True)
@@ -415,9 +398,6 @@ ask_tab, kb_tab, intent_tab, eval_tab, help_tab = st.tabs(
     [t("tab.ask"), t("tab.kb"), t("tab.intents"), t("tab.eval"), t("tab.help")]
 )
 
-# ---------------------------------------------------------------------------
-# Ask
-# ---------------------------------------------------------------------------
 
 with ask_tab:
     if not st.session_state.messages:
@@ -467,7 +447,7 @@ with ask_tab:
                     )
                     answer["intent"] = intent
                     answer["intent_conf"] = confidence
-                except Exception as error:  # noqa: BLE001 - surfaced to the user
+                except Exception as error:
                     st.session_state.messages.pop()
                     st.error(t("ask.error", msg=error))
                 else:
@@ -518,9 +498,6 @@ with ask_tab:
                 width="stretch",
             )
 
-# ---------------------------------------------------------------------------
-# Knowledge base
-# ---------------------------------------------------------------------------
 
 with kb_tab:
     st.markdown(t("kb.intro"))
@@ -562,9 +539,6 @@ with kb_tab:
     )
     st.caption(t("kb.note"))
 
-# ---------------------------------------------------------------------------
-# Intents
-# ---------------------------------------------------------------------------
 
 with intent_tab:
     st.markdown(t("intents.intro"))
@@ -577,7 +551,7 @@ with intent_tab:
                 tests = parse_tests((DATA_DIR / "tests.json").read_bytes(), "tests.json")
                 with st.spinner(t("intents.spinner")):
                     st.session_state.intent_evaluation = evaluate_intent(data, tests)
-            except Exception as error:  # noqa: BLE001
+            except Exception as error:
                 st.error(str(error))
 
         if "intent_evaluation" in st.session_state:
@@ -644,9 +618,6 @@ with intent_tab:
                 mime="text/csv",
             )
 
-# ---------------------------------------------------------------------------
-# Evaluation
-# ---------------------------------------------------------------------------
 
 with eval_tab:
     st.markdown(t("eval.intro"))
@@ -694,7 +665,7 @@ with eval_tab:
                     routers=[(r, available[r]) for r in chosen],
                 )
             st.session_state.evaluation = (rows, summary, len(tests), chosen)
-        except Exception as error:  # noqa: BLE001 - surfaced to the user
+        except Exception as error:
             st.error(str(error))
 
     if "evaluation" in st.session_state:
@@ -779,9 +750,6 @@ with eval_tab:
         st.download_button(t("eval.download_rows"), safe_csv(detail),
                            file_name="predictions.csv", mime="text/csv")
 
-# ---------------------------------------------------------------------------
-# Help
-# ---------------------------------------------------------------------------
 
 HELP_EN = """
 **Pipeline**
