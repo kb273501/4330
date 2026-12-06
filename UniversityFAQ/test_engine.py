@@ -1,12 +1,3 @@
-"""Plain-assert checks for faq_engine and intent.
-
-Run: python test_engine.py
-
-No pytest dependency, so it works inside the project venv as shipped. The
-thresholds encode measured behaviour of the current corpus, not aspirations:
-if a change moves the numbers, these checks should fail loudly.
-"""
-
 import json
 import sys
 from pathlib import Path
@@ -24,18 +15,15 @@ def check(label: str, condition: bool, detail: str = "") -> None:
         failures.append(label)
 
 
-# -- tokenisation ----------------------------------------------------------
 check("english words tokenised", fe.tokens("How do I apply?")[:3] == ["how", "do", "i"])
 zh = fe.tokens("延期申请")
 check("chinese unigrams and bigrams", zh == ["延", "期", "申", "请", "延期", "期申", "申请"], str(zh))
 check("language detection", fe.lang("作业延期") == "zh" and fe.lang("extension") == "en")
 
-# -- content terms / stem ---------------------------------------------------
 check("stop words removed", fe.content_terms("What is the weather tomorrow?") == ["weather", "tomorrow"],
       str(fe.content_terms("What is the weather tomorrow?")))
 check("light stemming", fe._stem("examination") == fe._stem("exam") == "exam")
 
-# -- corpus shape -----------------------------------------------------------
 faq = fe.load_faq()
 tests = fe.load_tests()
 doc_tokens = [fe.tokens("\n".join(x[k] for k in fe.REQUIRED_FIELDS[1:5])) for x in faq]
@@ -54,7 +42,6 @@ check("test set has 96 answerable and 12 out-of-scope queries",
       sum(1 for t in tests if t["relevant"]) == 96
       and sum(1 for t in tests if not t["relevant"]) == 12, str(len(tests)))
 
-# -- coverage separation ----------------------------------------------------
 engine = fe.Engine(faq)
 positive = []
 for t in tests:
@@ -78,7 +65,6 @@ check("ten of twelve out-of-scope queries stay below the guard",
       sum(1 for c in negative if c < fe.GuardPolicy().min_coverage) >= 10,
       f"max={max(negative):.2f}")
 
-# -- validation -------------------------------------------------------------
 good = dict(faq[0])
 for label, payload in (
     ("invalid id rejected", dict(good, id="001")),
@@ -92,7 +78,6 @@ for label, payload in (
     except ValueError:
         check(label, True)
 
-# -- engine + guard ---------------------------------------------------------
 hits, verdict, ms = engine.retrieve("How do I apply for an assignment extension?", "TF-IDF", 3)
 check("tf-idf retrieves the gold entry", hits[0]["id"] == "FAQ_001", hits[0]["id"])
 check("in-scope question is answered", verdict.accepted)
@@ -104,21 +89,16 @@ check("refusal names the missing terms",
       {"weather", "tomorrow"} <= set(verdict.missing), str(verdict.missing))
 check("refusal text is actionable", "contact" in fe.refusal_text(verdict).lower())
 
-# Known limitation: a short Chinese negative can clear the guard on single
-# characters (明 / 天 both occur in "考试当天生病"). Assert the documented
-# behaviour so the weakness cannot grow silently.
 hits, verdict, _ = engine.retrieve("明天会下雨吗？", "BM25", 3)
 check("single-character false accept stays documented",
       verdict.coverage <= 0.45,
       f"coverage={verdict.coverage:.2f} accepted={verdict.accepted}")
 
-# -- evidence selection -----------------------------------------------------
 hits, verdict, _ = engine.retrieve("I want to borrow a book from the library", "TF-IDF", 3)
 check("answer comes from the best-supported hit",
       hits[verdict.answer_index]["coverage"] >= max(h["coverage"] for h in hits),
       f"chosen={hits[verdict.answer_index]['id']}")
 
-# -- intent routing ---------------------------------------------------------
 allowed = engine.intent_index["LIBRARY"]
 hits, verdict, _ = engine.retrieve("Can I renew a book?", "TF-IDF", 3, allowed=allowed)
 check("filtered retrieval stays inside the intent",
@@ -127,7 +107,6 @@ hits, verdict, _ = engine.retrieve("Can I renew a book?", "TF-IDF", 3, allowed=[
 check("empty candidate pool refuses without touching the index",
       not verdict.accepted and not hits, str(verdict.reasons))
 
-# -- uploads: JSON Lines and CSV --------------------------------------------
 import csv
 import io
 
@@ -157,7 +136,6 @@ parsed_tests = fe.parse_tests(tests_buffer.getvalue().encode("utf-8-sig"), "test
 check("csv test set splits relevant ids on a pipe",
       parsed_tests[0]["relevant"] == tests[0]["relevant"], str(parsed_tests[0]["relevant"]))
 
-# -- uploads: document and photo routes -------------------------------------
 import zipfile
 
 qa_text = (
@@ -208,7 +186,6 @@ except ValueError:
 else:
     check("test set refuses documents", False)
 
-# -- bilingual strings ------------------------------------------------------
 zh_refusal = fe.refusal_text(
     fe.Verdict(accepted=False, coverage=0.2,
                reasons=[{"code": "coverage", "value": 0.2}], missing=["weather"]),
@@ -222,7 +199,6 @@ check("english intent label still resolved", it.label_text("LIBRARY", "en") == "
 check("guard reason renders in chinese",
       "涵蓋" in fe.format_reason({"code": "coverage", "value": 0.2}, "zh"))
 
-# -- evaluation -------------------------------------------------------------
 rows, summary = fe.evaluate(engine, tests, ["TF-IDF", "BM25"], k=5)
 check("evaluation covers every test query per method",
       len(rows) == len(tests) * 2, str(len(rows)))
@@ -230,7 +206,6 @@ check("summary has both measures", {"Recall@1", "Refusal acc."} <= set(summary[0
 check("summary carries the answer-overlap and end-to-end measures",
       {"BLEU", "ROUGE-L", "Task success"} <= set(summary[0]))
 
-# -- answer overlap metrics -------------------------------------------------
 check("identical answers score perfect BLEU", fe.bleu("Submit the form to the registry.",
                                                       "Submit the form to the registry.") == 1.0)
 check("unrelated answers score zero BLEU",
@@ -261,7 +236,6 @@ check("hard filtering costs recall, as measured",
       trained_row["Recall@1"] <= none_row["Recall@1"] + 1e-9,
       f"{trained_row['Recall@1']:.3f} vs {none_row['Recall@1']:.3f}")
 
-# -- intent classifiers -----------------------------------------------------
 rule = it.RuleIntent()
 check("rule matcher finds the extension intent",
       rule.predict("I need more time for my coursework")[0] == "ASSESSMENT_EXTENSION")
