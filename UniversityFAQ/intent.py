@@ -1,16 +1,3 @@
-"""Intent classification for the University FAQ assistant.
-
-Two classifiers over one label set, so the project can compare a hand-written
-matcher with a trained model on the same held-out paraphrase queries:
-
-  RuleIntent     keyword matcher, no training, transparent triggers
-  TrainedIntent  TF-IDF (word 1-2 grams with the retrieval tokeniser, plus
-                 character 2-4 grams) with a logistic-regression head
-
-Both are evaluated against labels derived from the FAQ corpus, never from the
-queries they are scored on.
-"""
-
 from __future__ import annotations
 
 import re
@@ -49,8 +36,6 @@ INTENTS_ZH: dict[str, str] = {
     "STUDENT_SUPPORT": "學生支援",
 }
 
-# Keyword triggers, English and Chinese. Deliberately hand-written and shallow:
-# that is the point of the comparison.
 RULES: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "ASSESSMENT_EXTENSION": (
         ("extension", "extend", "extra time", "more time", "late submission",
@@ -137,7 +122,6 @@ _COMPILED = {
 
 @dataclass
 class RuleIntent:
-    """Transparent keyword matcher: score = number of distinct triggers hit."""
 
     def predict(self, text: str) -> tuple[str, float]:
         best, best_hits = UNKNOWN, 0
@@ -158,9 +142,7 @@ class RuleIntent:
 
 @dataclass
 class TrainedIntent:
-    """TF-IDF features plus a logistic-regression head, fitted on FAQ questions."""
 
-    # Default threshold is the uniform class prior: "better than chance".
     min_prob: float = 1.0 / 12.0
     labels: list[str] = field(default_factory=list)
     head: object | None = None
@@ -179,7 +161,6 @@ class TrainedIntent:
         labels = [e["intent"] for e in usable]
         self.labels = sorted(INTENTS)
 
-        # Same tokeniser as retrieval, so Chinese character overlap counts.
         self._word = TfidfVectorizer(
             tokenizer=tokens, token_pattern=None, lowercase=False,
             ngram_range=(1, 2), sublinear_tf=True, min_df=1,
@@ -216,7 +197,6 @@ class TrainedIntent:
 
 
 def label_text(intent: str, lang: str = "en") -> str:
-    """Display name for an intent label, in English or Chinese."""
     if intent == UNKNOWN:
         return "超出範圍" if lang == "zh" else "Out of scope"
     if lang == "zh":
@@ -229,7 +209,6 @@ def evaluate_intent(
     tests: Sequence[dict],
     min_prob: float = 1.0 / 12.0,
 ) -> dict:
-    """Score both classifiers on paraphrase queries never used for training."""
     from sklearn.metrics import precision_recall_fscore_support
 
     intent_of = {e["id"]: e.get("intent") for e in entries}
