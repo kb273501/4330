@@ -1,16 +1,9 @@
-"""Interface strings for the University FAQ assistant, in English and Chinese.
-
-Keys are flat and namespaced by screen. ``get`` falls back to English, so a
-missing translation degrades to readable text instead of a blank label.
-"""
-
 from __future__ import annotations
 
 LANGUAGES = {"en": "English", "zh": "繁體中文"}
 DEFAULT_LANGUAGE = "en"
 
 STRINGS: dict[str, dict[str, str]] = {
-    # -- shell -------------------------------------------------------------
     "app.name": {"en": "University FAQ", "zh": "大學常見問題助理"},
     "app.tagline": {
         "en": "Open-source, runs locally. No enquiry data leaves this machine.",
@@ -22,7 +15,6 @@ STRINGS: dict[str, dict[str, str]] = {
         "zh": "同時切換介面語言與回答語言。",
     },
 
-    # -- sidebar -----------------------------------------------------------
     "upload.faq_label": {"en": "Knowledge base", "zh": "知識庫檔案"},
     "upload.faq_help": {
         "en": "JSON, JSON Lines or CSV (columns id, q_zh, q_en, a_zh, a_en, source, intent), or a PDF, Word, text or photo file with Q: / A: blocks.",
@@ -93,7 +85,6 @@ STRINGS: dict[str, dict[str, str]] = {
         "zh": "本版所有 FAQ 條目都是示範用虛構政策。實際使用前請改用經校方核實的資料。",
     },
 
-    # -- header ------------------------------------------------------------
     "header.demo": {
         "en": "This corpus is synthetic: it is not official university guidance.",
         "zh": "本語料為示範資料，並非校方正式指引。",
@@ -104,14 +95,12 @@ STRINGS: dict[str, dict[str, str]] = {
     "chip.retrievers": {"en": "{n} retrievers", "zh": "{n} 種檢索"},
     "chip.guard": {"en": "guard ≥ {p} coverage", "zh": "守衛門檻 ≥ {p} 覆蓋率"},
 
-    # -- tabs --------------------------------------------------------------
     "tab.ask": {"en": "Ask", "zh": "問答"},
     "tab.kb": {"en": "Knowledge base", "zh": "知識庫"},
     "tab.intents": {"en": "Intents", "zh": "意圖"},
     "tab.eval": {"en": "Evaluation", "zh": "評估"},
     "tab.help": {"en": "How it works", "zh": "運作說明"},
 
-    # -- ask ---------------------------------------------------------------
     "ask.intro": {
         "en": "Ask about assignments, assessment, enrolment, fees or student "
               "support. The assistant answers from the curated FAQ only and "
@@ -155,7 +144,6 @@ STRINGS: dict[str, dict[str, str]] = {
     "badge.retrieval": {"en": "retrieval {ms} ms", "zh": "檢索 {ms} ms"},
     "ask.error": {"en": "Could not answer: {msg}", "zh": "無法回答：{msg}"},
 
-    # -- knowledge base ----------------------------------------------------
     "kb.intro": {
         "en": "Curated entries. Retrieval indexes all four text fields, so a Chinese "
               "question can match a Chinese paraphrase while the answer is delivered "
@@ -178,7 +166,6 @@ STRINGS: dict[str, dict[str, str]] = {
         "zh": "上傳只影響本次工作階段；要永久保存請替換 data/faq.json。",
     },
 
-    # -- intents -----------------------------------------------------------
     "intents.intro": {
         "en": "Two classifiers over the same twelve labels. Both are scored on the "
               "paraphrase queries in `data/tests.json`, which are never used for training.",
@@ -203,7 +190,6 @@ STRINGS: dict[str, dict[str, str]] = {
     "intents.col_truth": {"en": "truth", "zh": "正確標籤"},
     "intents.download": {"en": "Download intent metrics", "zh": "下載意圖指標"},
 
-    # -- evaluation --------------------------------------------------------
     "eval.intro": {
         "en": "Retrieval metrics use the answerable questions; refusal accuracy uses "
               "the out-of-scope ones. Adding a router measures the same retrievers "
@@ -237,7 +223,6 @@ STRINGS: dict[str, dict[str, str]] = {
     "eval.download_metrics": {"en": "Download metrics", "zh": "下載指標"},
     "eval.download_rows": {"en": "Download per-query results", "zh": "下載逐題結果"},
 
-    # -- table headers -----------------------------------------------------
     "col.router": {"en": "router", "zh": "路由"},
     "col.method": {"en": "method", "zh": "方法"},
     "col.model": {"en": "model", "zh": "模型"},
@@ -248,7 +233,6 @@ STRINGS: dict[str, dict[str, str]] = {
     "col.score": {"en": "score", "zh": "分數"},
     "col.latency": {"en": "latency (ms)", "zh": "延遲 (ms)"},
 
-    # -- metric names ------------------------------------------------------
     "m.recall1": {"en": "Recall@1", "zh": "召回@1"},
     "m.recall3": {"en": "Recall@3", "zh": "召回@3"},
     "m.recall5": {"en": "Recall@5", "zh": "召回@5"},
@@ -271,7 +255,6 @@ STRINGS: dict[str, dict[str, str]] = {
     "m.trained_r": {"en": "trained R", "zh": "訓練 R"},
     "m.label": {"en": "label", "zh": "名稱"},
 
-    # -- outcomes ---------------------------------------------------------
     "out.correct": {"en": "correct", "zh": "正確"},
     "out.top3": {"en": "correct in top-3", "zh": "前三名正確"},
     "out.miss": {"en": "miss", "zh": "未命中"},
@@ -279,7 +262,6 @@ STRINGS: dict[str, dict[str, str]] = {
     "out.oos": {"en": "answered out-of-scope", "zh": "誤答越界題"},
     "out.refused_ok": {"en": "correctly refused", "zh": "正確拒答"},
 
-    # -- RAG ------------------------------------------------------------
     "rag.system": {
         "en": "You are a university FAQ assistant. Answer in English, in at most three "
              "short paragraphs. Use only the supplied evidence; never invent policies, "
@@ -308,7 +290,6 @@ STRINGS: dict[str, dict[str, str]] = {
         "zh": "生成的回覆未通過引用或語言檢查。",
     },
 
-    # -- errors ------------------------------------------------------------
     "err.kb": {"en": "Cannot load the knowledge base: {msg}",
                "zh": "無法載入知識庫：{msg}"},
     "err.tests": {"en": "Cannot read the test set: {msg}", "zh": "無法讀取測試集：{msg}"},
@@ -331,7 +312,6 @@ def get(key: str, lang: str = DEFAULT_LANGUAGE, **values) -> str:
 
 
 def pack(lang: str):
-    """Return a t(key, **values) closure bound to one language."""
     def t(key: str, **values) -> str:
         return get(key, lang, **values)
     return t
