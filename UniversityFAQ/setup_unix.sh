@@ -1,8 +1,6 @@
-#!/usr/bin/env bash
 set -e
 cd "$(dirname "$0")"
 
-# scikit-learn ships wheels for 3.10-3.13 only, so refuse anything newer.
 PY=""
 for candidate in python3.13 python3.12 python3.11 python3.10 python3; do
     if command -v "$candidate" >/dev/null 2>&1 && \
