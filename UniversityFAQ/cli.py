@@ -1,13 +1,3 @@
-"""Command-line evaluation for the University FAQ engine.
-
-Reproduces the numbers in the report without starting Streamlit:
-
-    python cli.py                                  # every retriever, no routing
-    python cli.py --methods TF-IDF BM25 Dense Hybrid
-    python cli.py --routers none rule trained --csv /tmp/results.csv
-    python cli.py --ask "How do I renew a borrowed book?"
-"""
-
 from __future__ import annotations
 
 import argparse
